@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QuantumSentinel IDS — Dashboard</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #0d1117; color: #e6edf3; min-height: 100vh; }
+
+  header {
+    background: linear-gradient(135deg, #161b22 0%, #1c2333 100%);
+    border-bottom: 1px solid #30363d;
+    padding: 16px 32px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  header h1 { font-size: 1.4rem; font-weight: 700; color: #58a6ff; }
+  header h1 span { color: #3fb950; }
+  #status-dot { width: 10px; height: 10px; border-radius: 50%; background: #3fb950;
+    display: inline-block; margin-right: 7px; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  main { max-width: 1400px; margin: 0 auto; padding: 24px 32px; }
+
+  /* Stat cards */
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr)); gap: 14px; margin-bottom: 24px; }
+  .card { background:#161b22; border:1px solid #30363d; border-radius:10px; padding:18px 14px; text-align:center; }
+  .card .val { font-size:2rem; font-weight:700; line-height:1; margin-bottom:5px; }
+  .card .lbl { font-size:0.72rem; color:#8b949e; text-transform:uppercase; letter-spacing:.8px; }
+  .card.total .val  { color:#58a6ff; } .card.threat .val { color:#f85149; }
+  .card.crit  .val  { color:#da3633; } .card.high  .val  { color:#e3b341; }
+  .card.medium .val { color:#d29922; } .card.low   .val  { color:#3fb950; }
+
+  /* Tabs */
+  .tabs { display:flex; gap:4px; margin-bottom:20px; border-bottom:1px solid #30363d; }
+  .tab {
+    padding:10px 22px; cursor:pointer; font-size:0.85rem; font-weight:600;
+    color:#8b949e; border-bottom:2px solid transparent; transition:all .2s;
+  }
+  .tab.active { color:#58a6ff; border-bottom-color:#58a6ff; }
+  .tab:hover:not(.active) { color:#c9d1d9; }
+
+  /* Panels */
+  .panels { display:grid; grid-template-columns:1fr 300px; gap:18px; margin-bottom:24px; }
+  @media(max-width:900px){.panels{grid-template-columns:1fr;}}
+
+  .panel { background:#161b22; border:1px solid #30363d; border-radius:10px; overflow:hidden; }
+  .panel-header { padding:12px 18px; border-bottom:1px solid #30363d;
+    display:flex; align-items:center; justify-content:space-between; }
+  .panel-header h2 { font-size:0.88rem; font-weight:600; color:#c9d1d9; }
+
+  /* Filters */
+  .filters { display:flex; gap:8px; padding:12px 18px; border-bottom:1px solid #30363d; flex-wrap:wrap; }
+  .filters select, .filters button {
+    background:#21262d; border:1px solid #30363d; color:#e6edf3;
+    padding:5px 12px; border-radius:6px; font-size:0.8rem; cursor:pointer;
+  }
+  .filters button { background:#238636; border-color:#2ea043; }
+  .filters button:hover { background:#2ea043; }
+
+  /* Table */
+  .tbl-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:0.8rem; }
+  thead th { padding:9px 13px; text-align:left; color:#8b949e; font-weight:600;
+    font-size:0.72rem; text-transform:uppercase; letter-spacing:.5px;
+    border-bottom:1px solid #30363d; white-space:nowrap; }
+  tbody tr { border-bottom:1px solid #21262d; transition:background .15s; }
+  tbody tr:hover { background:#1c2333; }
+  tbody td { padding:9px 13px; vertical-align:middle; }
+
+  .badge { display:inline-block; padding:2px 8px; border-radius:12px;
+    font-size:0.7rem; font-weight:600; text-transform:uppercase; letter-spacing:.4px; }
+  .sev-CRITICAL{background:#3d1f1f;color:#f85149;border:1px solid #da3633;}
+  .sev-HIGH    {background:#2d2006;color:#e3b341;border:1px solid #9e6a03;}
+  .sev-MEDIUM  {background:#2d2006;color:#d29922;border:1px solid #9e6a03;}
+  .sev-LOW     {background:#122d22;color:#3fb950;border:1px solid #238636;}
+  .sev-INFO    {background:#1c2333;color:#8b949e;border:1px solid #30363d;}
+
+  .threat-yes{color:#f85149;font-weight:700;}
+  .threat-no{color:#8b949e;}
+  .conf-bar{display:flex;align-items:center;gap:6px;}
+  .conf-bar .bar{flex:1;height:5px;background:#21262d;border-radius:3px;max-width:60px;}
+  .conf-bar .fill{height:100%;border-radius:3px;}
+  .conf-bar span{font-size:0.75rem;min-width:30px;}
+  .label-attack{color:#f85149;font-weight:600;}
+  .label-benign{color:#8b949e;}
+  .label-file{color:#e3b341;font-weight:600;}
+
+  /* File specific */
+  .entropy-high{color:#f85149;font-weight:700;}
+  .entropy-med{color:#e3b341;}
+  .entropy-low{color:#3fb950;}
+  .file-path{font-size:0.72rem;color:#8b949e;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+  /* Top attacks */
+  .top-list{padding:14px 18px;}
+  .top-item{display:flex;align-items:center;gap:8px;margin-bottom:12px;}
+  .top-item .name{flex:1;font-size:0.8rem;color:#c9d1d9;}
+  .top-item .count{font-size:0.75rem;color:#8b949e;min-width:30px;text-align:right;}
+
+  /* Pagination */
+  .pagination{display:flex;align-items:center;justify-content:center;gap:8px;padding:14px;}
+  .pagination button{background:#21262d;border:1px solid #30363d;color:#e6edf3;
+    padding:5px 12px;border-radius:6px;cursor:pointer;font-size:0.8rem;}
+  .pagination button:disabled{opacity:.4;cursor:default;}
+  .pagination button:hover:not(:disabled){border-color:#58a6ff;}
+  .pagination .info{color:#8b949e;font-size:0.78rem;}
+
+  .empty{padding:36px;text-align:center;color:#8b949e;font-size:0.88rem;}
+  .error-banner{background:#3d1f1f;border:1px solid #da3633;border-radius:8px;
+    padding:10px 18px;margin-bottom:18px;color:#f85149;font-size:0.83rem;}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>⚡ Quantum<span>Sentinel</span> IDS</h1>
+    <div style="margin-top:4px;font-size:0.75rem;color:#8b949e;">
+      <span id="status-dot"></span><span id="conn-status">Connecting…</span>
+    </div>
+  </div>
+  <div style="text-align:right;">
+    <div style="font-size:0.72rem;color:#8b949e;" id="last-updated"></div>
+    <div style="font-size:0.72rem;color:#8b949e;margin-top:2px;">Auto-refresh: 5s</div>
+  </div>
+</header>
+
+<main>
+  <div id="error-box" class="error-banner" style="display:none;"></div>
+
+  <!-- Stat Cards -->
+  <div class="cards">
+    <div class="card total"> <div class="val" id="c-total">–</div>  <div class="lbl">Total Detections</div></div>
+    <div class="card threat"><div class="val" id="c-threat">–</div> <div class="lbl">Threats</div></div>
+    <div class="card crit">  <div class="val" id="c-crit">–</div>   <div class="lbl">Critical</div></div>
+    <div class="card high">  <div class="val" id="c-high">–</div>   <div class="lbl">High</div></div>
+    <div class="card medium"><div class="val" id="c-med">–</div>    <div class="lbl">Medium</div></div>
+    <div class="card low">   <div class="val" id="c-low">–</div>    <div class="lbl">Low</div></div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('network',this)">🌐 Network Detections</div>
+    <div class="tab" onclick="switchTab('endpoint',this)">📁 File Monitor (Endpoint)</div>
+    <div class="tab" onclick="switchTab('all',this)">📋 All</div>
+  </div>
+
+  <div class="panels">
+    <!-- Main table -->
+    <div class="panel">
+      <div class="panel-header">
+        <h2 id="panel-title">Network Detections</h2>
+        <span style="font-size:0.72rem;color:#8b949e;" id="tbl-count"></span>
+      </div>
+      <div class="filters">
+        <select id="f-sev" onchange="resetAndLoad()">
+          <option value="">All Severities</option>
+          <option value="CRITICAL">Critical</option>
+          <option value="HIGH">High</option>
+          <option value="MEDIUM">Medium</option>
+          <option value="LOW">Low</option>
+          <option value="INFO">Info</option>
+        </select>
+        <select id="f-threat" onchange="resetAndLoad()">
+          <option value="">All</option>
+          <option value="true">Threats only</option>
+        </select>
+        <button onclick="resetAndLoad()">⟳ Refresh</button>
+      </div>
+      <div class="tbl-wrap">
+        <table id="main-table">
+          <thead id="tbl-head"></thead>
+          <tbody id="tbl-body"></tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <button id="btn-prev" onclick="prevPage()" disabled>◀ Prev</button>
+        <span class="info" id="page-info"></span>
+        <button id="btn-next" onclick="nextPage()">Next ▶</button>
+      </div>
+    </div>
+
+    <!-- Top Attacks -->
+    <div class="panel">
+      <div class="panel-header"><h2>Top Attack Types</h2></div>
+      <div class="top-list" id="top-list"><div class="empty">Loading…</div></div>
+    </div>
+  </div>
+</main>
+
+<script>
+  const API = 'http://127.0.0.1:8000';
+  let currentPage = 1;
+  let currentTab = 'network';
+  const PAGE_SIZE = 20;
+
+  function switchTab(tab, el) {
+    currentTab = tab;
+    currentPage = 1;
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    const titles = {network:'Network Detections', endpoint:'File Monitor — Endpoint Detections', all:'All Detections'};
+    document.getElementById('panel-title').textContent = titles[tab];
+    loadAlerts();
+  }
+
+  function resetAndLoad() { currentPage = 1; loadAlerts(); }
+  function prevPage() { if(currentPage>1){currentPage--;loadAlerts();} }
+  function nextPage() { currentPage++; loadAlerts(); }
+
+  function sevBadge(s) {
+    const m={CRITICAL:'sev-CRITICAL',HIGH:'sev-HIGH',MEDIUM:'sev-MEDIUM',LOW:'sev-LOW',INFO:'sev-INFO'};
+    return `<span class="badge ${m[s]||'sev-INFO'}">${s||'INFO'}</span>`;
+  }
+
+  function confBar(c) {
+    const p=Math.round(c*100);
+    const col=p>=80?'#f85149':p>=50?'#e3b341':'#3fb950';
+    return `<div class="conf-bar"><div class="bar"><div class="fill" style="width:${p}%;background:${col}"></div></div><span>${p}%</span></div>`;
+  }
+
+  function entropyColor(e) {
+    if (!e) return '<span style="color:#8b949e;">–</span>';
+    const cls = e>=7.5?'entropy-high':e>=6?'entropy-med':'entropy-low';
+    return `<span class="${cls}">${e.toFixed(4)}</span>`;
+  }
+
+  function fmt(iso) { return iso ? iso.replace('T',' ').replace('Z','').slice(0,19) : '–'; }
+
+  function networkHeaders() {
+    return `<tr>
+      <th>ID</th><th>Time (UTC)</th><th>Label</th><th>Confidence</th>
+      <th>Severity</th><th>Threat</th><th>Src IP</th><th>Dst IP:Port</th><th>Proto</th>
+    </tr>`;
+  }
+
+  function endpointHeaders() {
+    return `<tr>
+      <th>ID</th><th>Time (UTC)</th><th>File Name</th><th>Entropy</th>
+      <th>MIME Type</th><th>Severity</th><th>Threat</th><th>AI Analysis (excerpt)</th>
+    </tr>`;
+  }
+
+  function networkRow(a) {
+    const isAtk = a.predicted_label && a.predicted_label !== 'BENIGN';
+    const lblCls = isAtk ? 'label-attack' : 'label-benign';
+    const thr = a.is_threat ? `<span class="threat-yes">⚠ YES</span>` : `<span class="threat-no">–</span>`;
+    return `<tr>
+      <td style="color:#8b949e;">${a.id}</td>
+      <td style="color:#8b949e;font-size:0.75rem;white-space:nowrap;">${fmt(a.created_at)}</td>
+      <td class="${lblCls}">${a.predicted_label||'–'}</td>
+      <td>${confBar(a.confidence||0)}</td>
+      <td>${sevBadge(a.severity)}</td>
+      <td>${thr}</td>
+      <td style="font-size:0.75rem;">${a.src_ip||'–'}</td>
+      <td style="font-size:0.75rem;">${a.dst_ip||'–'}:${a.dst_port||''}</td>
+      <td style="font-size:0.75rem;color:#8b949e;">${a.protocol||'–'}</td>
+    </tr>`;
+  }
+
+  function endpointRow(a) {
+    const thr = a.is_threat ? `<span class="threat-yes">⚠ YES</span>` : `<span class="threat-no">–</span>`;
+    const fname = a.file_name || '–';
+    const short = fname.length > 35 ? fname.slice(0,35)+'…' : fname;
+    const basis = (a.ai_basis||'').slice(0,80) + ((a.ai_basis||'').length>80?'…':'');
+    const mime = (a.mime_type||'–').replace('application/','').replace('image/','');
+    return `<tr>
+      <td style="color:#8b949e;">${a.id}</td>
+      <td style="color:#8b949e;font-size:0.75rem;white-space:nowrap;">${fmt(a.created_at)}</td>
+      <td class="label-file" title="${fname}">${short}</td>
+      <td>${entropyColor(a.entropy)}</td>
+      <td style="font-size:0.75rem;color:#8b949e;">${mime}</td>
+      <td>${sevBadge(a.severity)}</td>
+      <td>${thr}</td>
+      <td style="font-size:0.75rem;color:#8b949e;max-width:260px;" title="${(a.ai_basis||'').replace(/"/g,"'")}">
+        ${basis}
+      </td>
+    </tr>`;
+  }
+
+  async function loadStats() {
+    try {
+      const r = await fetch(`${API}/api/stats?period=week`);
+      if(!r.ok) return;
+      const d = await r.json();
+      document.getElementById('c-total').textContent  = d.total_detections.toLocaleString();
+      document.getElementById('c-threat').textContent = d.total_threats.toLocaleString();
+      document.getElementById('c-crit').textContent   = d.critical_count.toLocaleString();
+      document.getElementById('c-high').textContent   = d.high_count.toLocaleString();
+      document.getElementById('c-med').textContent    = d.medium_count.toLocaleString();
+      document.getElementById('c-low').textContent    = d.low_count.toLocaleString();
+
+      const topEl = document.getElementById('top-list');
+      if(!d.top_attack_types||!d.top_attack_types.length){
+        topEl.innerHTML='<div class="empty">No attacks detected yet.</div>'; return;
+      }
+      const max = d.top_attack_types[0].count;
+      topEl.innerHTML = d.top_attack_types.map(t => {
+        const w = Math.round((t.count/max)*100);
+        return `<div class="top-item">
+          <div class="name">${t.label}</div>
+          <div style="flex:2"><div style="height:6px;border-radius:3px;background:#f85149;width:${w}%;min-width:4px;"></div></div>
+          <div class="count">${t.count.toLocaleString()}</div>
+        </div>`;
+      }).join('');
+    } catch(e){}
+  }
+
+  async function loadAlerts() {
+    const sev    = document.getElementById('f-sev').value;
+    const threat = document.getElementById('f-threat').value;
+
+    let url = `${API}/api/alerts?page=${currentPage}&page_size=${PAGE_SIZE}`;
+    if(currentTab!=='all') url += `&detection_type=${currentTab}`;
+    if(sev)    url += `&severity=${sev}`;
+    if(threat) url += `&threats_only=true`;
+
+    // Set table headers based on tab
+    const isEndpoint = currentTab === 'endpoint';
+    document.getElementById('tbl-head').innerHTML = isEndpoint ? endpointHeaders() : networkHeaders();
+
+    try {
+      const r = await fetch(url);
+      if(!r.ok) throw new Error(`HTTP ${r.status}`);
+      const d = await r.json();
+
+      const total = d.total;
+      const pages = Math.ceil(total/PAGE_SIZE)||1;
+      document.getElementById('tbl-count').textContent = `${total.toLocaleString()} records`;
+      document.getElementById('page-info').textContent = `Page ${currentPage} of ${pages}`;
+      document.getElementById('btn-prev').disabled = currentPage<=1;
+      document.getElementById('btn-next').disabled = currentPage>=pages;
+
+      const tbody = document.getElementById('tbl-body');
+      if(!d.items.length){
+        tbody.innerHTML=`<tr><td colspan="9"><div class="empty">No records match this filter.</div></td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = d.items.map(a =>
+        (a.detection_type==='endpoint'||currentTab==='endpoint') ? endpointRow(a) : networkRow(a)
+      ).join('');
+
+      document.getElementById('error-box').style.display='none';
+      document.getElementById('conn-status').textContent='Live';
+      document.getElementById('last-updated').textContent='Updated: '+new Date().toLocaleTimeString();
+    } catch(e) {
+      document.getElementById('error-box').style.display='block';
+      document.getElementById('error-box').textContent=
+        `Cannot reach backend at ${API} — is the server running? (${e.message})`;
+      document.getElementById('conn-status').textContent='Offline';
+    }
+  }
+
+  async function refresh() { await Promise.all([loadStats(), loadAlerts()]); }
+  refresh();
+  setInterval(refresh, 5000);
+</script>
+</body>
+</html>

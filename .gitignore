@@ -1,0 +1,45 @@
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Environment secrets — NEVER commit real credentials
+.env
+
+# Logs
+*.log
+backend_startup.log
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+
+# Claude IDE settings
+.claude/
+
+# Byte-compiled / optimized files
+*.pyc
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Node
+node_modules/
+
+# ML model weights (large binary files — store separately)
+*.pth
+*.pkl
+
+# Test output
+.pytest_cache/
+htmlcov/
+.coverage

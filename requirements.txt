@@ -1,0 +1,42 @@
+# QuantumSentinel IDS - Backend Dependencies
+
+# Web Framework
+fastapi==0.111.0
+uvicorn[standard]==0.30.1
+python-multipart==0.0.9
+websockets==12.0
+
+# Database
+sqlalchemy[asyncio]==2.0.30
+asyncpg==0.29.0
+alembic==1.13.1
+
+# ML / AI
+torch==2.4.0
+scikit-learn==1.5.0
+numpy==1.26.4
+pandas==2.2.2
+joblib==1.4.2
+
+# LLM (Phi-2)
+transformers==4.41.2
+accelerate==0.30.1
+sentencepiece==0.2.0
+
+# File Monitoring & Analysis
+watchdog==4.0.1
+python-magic-bin==0.4.14; sys_platform == "win32"
+python-magic==0.4.27; sys_platform != "win32"
+
+# Utilities
+pydantic==2.7.1
+pydantic-settings==2.3.1
+python-dotenv==1.0.1
+httpx==0.27.0
+psutil==5.9.8
+scipy==1.13.1
+
+# Testing
+pytest==8.2.2
+pytest-asyncio==0.23.7
+httpx==0.27.0
